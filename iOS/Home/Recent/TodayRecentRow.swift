@@ -23,8 +23,14 @@ struct TodayRecentRow: View {
                     TimelineView(.periodic(from: date, by: 60)) { context in
                         let minutesAgo = max(0, Int(context.date.timeIntervalSince(date) / 60))
 
-                        Text("\(minutesAgo) min ago")
-                            .caption()
+                        Group {
+                            if minutesAgo == 0 {
+                                Text("Now")
+                            } else {
+                                Text("\(minutesAgo)m ago")
+                            }
+                        }
+                        .caption()
                             .secondary()
                     }
                 } else {

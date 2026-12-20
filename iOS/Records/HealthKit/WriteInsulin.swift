@@ -15,7 +15,7 @@ extension HealthKit {
         
         try await save(sample)
         
-        let record = Insulin(value: value, type: type, sample: sample)
+        let record = Insulin(value: value, type: type, sample: await savedSample(sample))
         insulinRecords.insert(record, at: 0)
         await persistCurrentRecords()
         reloadWidgets()

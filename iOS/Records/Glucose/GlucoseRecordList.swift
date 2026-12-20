@@ -4,6 +4,7 @@ struct GlucoseRecordList: View {
     @Environment(HealthKit.self) private var vm
     
     @State private var sheetNewRecord = false
+    @State private var editingRecord: Glucose?
     
     var body: some View {
         List {
@@ -16,8 +17,10 @@ struct GlucoseRecordList: View {
             
             ForEach(vm.glucoseDays) { day in
                 Section(Utils.formattedDate(day.date)) {
-                    ForEach(day.records) {
-                        GlucoseRecordCard($0)
+                    ForEach(day.records) { record in
+                        GlucoseRecordCard(record) {
+                            editingRecord = record
+                        }
                     }
                 }
             }
@@ -28,6 +31,13 @@ struct GlucoseRecordList: View {
         }
         .refreshable {
             _ = try? await vm.reloadGlucoseRecords(fullHistory: true)
+        }
+        .sheet(item: $editingRecord) { record in
+            NavigationStack {
+                NewRecordGlucose(editing: record)
+            }
+            .environment(vm)
+            .presentationDetents([.medium])
         }
         .sheet($sheetNewRecord) {
             NewRecordSheet(.glucose)

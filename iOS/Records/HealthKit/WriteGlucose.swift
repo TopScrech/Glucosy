@@ -23,9 +23,11 @@ extension HealthKit {
             }
             
             Task { @MainActor in
-                self?.glucoseRecords.insert(Glucose(sample: sample), at: 0)
-                await self?.persistCurrentRecords()
-                self?.reloadWidgets()
+                guard let self else { return }
+                let sample = await self.savedSample(sample)
+                self.glucoseRecords.insert(Glucose(sample: sample), at: 0)
+                await self.persistCurrentRecords()
+                self.reloadWidgets()
             }
         }
     }

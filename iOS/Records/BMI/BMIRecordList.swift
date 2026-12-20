@@ -4,6 +4,7 @@ struct BMIRecordList: View {
     @Environment(HealthKit.self) private var vm
     
     @State private var sheetNewEntry = false
+    @State private var editingRecord: BMI?
     
     var body: some View {
         List {
@@ -16,8 +17,10 @@ struct BMIRecordList: View {
             
             ForEach(vm.bmiDays) { day in
                 Section(Utils.formattedDate(day.date)) {
-                    ForEach(day.records) {
-                        BMIRecordCard($0)
+                    ForEach(day.records) { record in
+                        BMIRecordCard(record) {
+                            editingRecord = record
+                        }
                     }
                 }
             }
@@ -28,6 +31,13 @@ struct BMIRecordList: View {
         }
         .refreshable {
             _ = try? await vm.reloadBMIRecords(fullHistory: true)
+        }
+        .sheet(item: $editingRecord) { record in
+            NavigationStack {
+                LogBMISheet(editing: record)
+            }
+            .environment(vm)
+            .presentationDetents([.medium])
         }
         .sheet($sheetNewEntry) {
             NewRecordSheet(.bmi)

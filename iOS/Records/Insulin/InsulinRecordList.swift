@@ -5,6 +5,7 @@ struct InsulinRecordList: View {
     
     let onScanPen: (() -> Void)?
     @State private var sheetNewRecord = false
+    @State private var editingRecord: Insulin?
     
     var body: some View {
         List {
@@ -17,8 +18,10 @@ struct InsulinRecordList: View {
             
             ForEach(vm.insulinDays) { day in
                 Section {
-                    ForEach(day.records) {
-                        InsulinRecordCard($0)
+                    ForEach(day.records) { record in
+                        InsulinRecordCard(record) {
+                            editingRecord = record
+                        }
                     }
                 } header: {
                     InsulinSectionHeaderView(day: day)
@@ -31,6 +34,13 @@ struct InsulinRecordList: View {
         }
         .refreshable {
             _ = try? await vm.reloadInsulinRecords(fullHistory: true)
+        }
+        .sheet(item: $editingRecord) { record in
+            NavigationStack {
+                NewRecordInsulin(editing: record)
+            }
+            .environment(vm)
+            .presentationDetents([.medium])
         }
         .sheet($sheetNewRecord) {
             NewRecordSheet(.insulin)

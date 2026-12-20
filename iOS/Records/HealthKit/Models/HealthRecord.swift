@@ -20,4 +20,9 @@ extension HealthRecord {
     var source: String {
         "\(sample.sourceRevision.source.name) \(sourceID)"
     }
+    
+    /// HealthKit only lets an app delete, and therefore edit, samples it wrote itself
+    var isEditable: Bool {
+        sample.sourceRevision.source == HKSource.default()
+    }
 }

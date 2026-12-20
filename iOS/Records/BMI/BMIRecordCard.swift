@@ -6,9 +6,11 @@ struct BMIRecordCard: View {
     @EnvironmentObject private var store: ValueStore
     
     private let record: BMI
+    private let onEdit: () -> Void
     
-    init(_ record: BMI) {
+    init(_ record: BMI, onEdit: @escaping () -> Void) {
         self.record = record
+        self.onEdit = onEdit
     }
     
     var body: some View {
@@ -39,10 +41,18 @@ struct BMIRecordCard: View {
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button("Delete", systemImage: "trash", role: .destructive) {
-                vm.deleteBMI(record)
+            if record.isEditable {
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    vm.deleteBMI(record)
+                }
+                .labelStyle(.iconOnly)
+                
+                Button("Edit", systemImage: "pencil") {
+                    onEdit()
+                }
+                .labelStyle(.iconOnly)
+                .tint(.blue)
             }
-            .labelStyle(.iconOnly)
         }
         .contextMenu {
 #if DEBUG
@@ -54,9 +64,15 @@ struct BMIRecordCard: View {
                 Image(systemName: "doc.on.doc")
             }
 #endif
-            Section {
-                Button("Delete", systemImage: "trash", role: .destructive) {
-                    vm.deleteBMI(record)
+            if record.isEditable {
+                Section {
+                    Button("Edit", systemImage: "pencil") {
+                        onEdit()
+                    }
+                    
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        vm.deleteBMI(record)
+                    }
                 }
             }
         }
@@ -75,7 +91,7 @@ struct BMIRecordCard: View {
                     end: Date()
                 )
             )
-        )
+        ) {}
     }
     .darkSchemePreferred()
     .environmentObject(ValueStore())

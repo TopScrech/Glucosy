@@ -5,9 +5,11 @@ struct GlucoseRecordCard: View {
     @EnvironmentObject private var store: ValueStore
     
     private let record: Glucose
+    private let onEdit: () -> Void
     
-    init(_ record: Glucose) {
+    init(_ record: Glucose, onEdit: @escaping () -> Void) {
         self.record = record
+        self.onEdit = onEdit
     }
     
     var body: some View {
@@ -35,10 +37,18 @@ struct GlucoseRecordCard: View {
                 .secondary()
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button("Delete", systemImage: "trash", role: .destructive) {
-                vm.deleteGlucose(record)
+            if record.isEditable {
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    vm.deleteGlucose(record)
+                }
+                .labelStyle(.iconOnly)
+                
+                Button("Edit", systemImage: "pencil") {
+                    onEdit()
+                }
+                .labelStyle(.iconOnly)
+                .tint(.blue)
             }
-            .labelStyle(.iconOnly)
         }
         .contextMenu {
 #if DEBUG
@@ -52,9 +62,15 @@ struct GlucoseRecordCard: View {
                 Image(systemName: "doc.on.doc")
             }
 #endif
-            Section {
-                Button("Delete", systemImage: "trash", role: .destructive) {
-                    vm.deleteGlucose(record)
+            if record.isEditable {
+                Section {
+                    Button("Edit", systemImage: "pencil") {
+                        onEdit()
+                    }
+                    
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        vm.deleteGlucose(record)
+                    }
                 }
             }
         }

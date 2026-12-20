@@ -6,11 +6,25 @@ struct NewRecordCarbs: View {
     
     @State private var date = Date()
     @State private var unitsString = ""
+    @State private var errorMessage: String?
+    @State private var isSaving = false
+    @State private var showsError = false
     @FocusState private var isUnitsFieldFocused: Bool
     
-    init() {}
+    private let record: Carbs?
+    
+    init() {
+        record = nil
+    }
+    
+    init(editing record: Carbs) {
+        self.record = record
+        _date = State(initialValue: record.date)
+        _unitsString = State(initialValue: Self.initialUnitsString(for: record.value))
+    }
     
     init(initialAmount: Double) {
+        record = nil
         _unitsString = State(initialValue: Self.initialUnitsString(for: initialAmount))
     }
     
@@ -46,6 +60,15 @@ struct NewRecordCarbs: View {
             await Task.yield()
             isUnitsFieldFocused = true
         }
+        .alert("Could Not Edit Carbohydrates", isPresented: $showsError) {
+            Button("OK") {
+                errorMessage = nil
+            }
+        } message: {
+            if let errorMessage {
+                Text(errorMessage)
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button(role: .destructive) {
@@ -57,17 +80,33 @@ struct NewRecordCarbs: View {
             }
             
             ToolbarItem(placement: .topBarTrailing) {
-                SFButton("checkmark", action: saveRecord)
-                    .disabled(units == nil)
+                AsyncButton(action: saveRecord) {
+                    Image(systemName: "checkmark")
+                }
+                .disabled(units == nil || isSaving)
             }
         }
     }
     
-    private func saveRecord() {
+    private func saveRecord() async {
         guard let units else { return }
         
-        vm.writeCarbs(value: units, date: date)
-        dismiss()
+        guard let record else {
+            vm.writeCarbs(value: units, date: date)
+            dismiss()
+            return
+        }
+        
+        isSaving = true
+        defer { isSaving = false }
+        
+        do {
+            try await vm.updateCarbs(record, value: units, date: date)
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+            showsError = true
+        }
     }
     
     private static func initialUnitsString(for amount: Double) -> String {

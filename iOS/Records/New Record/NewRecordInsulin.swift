@@ -12,11 +12,25 @@ struct NewRecordInsulin: View {
     @State private var purpose: InsulinType
     @FocusState private var isUnitsFieldFocused: Bool
     
+    private let record: Insulin?
+    
     init(insulinType: InsulinType = .bolus, initialAmount: Double? = nil) {
+        record = nil
         _purpose = State(initialValue: insulinType)
         if let initialAmount {
             _unitsString = State(initialValue: initialAmount.formatted(.number.grouping(.never)))
         }
+    }
+    
+    init(editing record: Insulin) {
+        self.record = record
+        _date = State(initialValue: record.date)
+        _purpose = State(initialValue: record.type)
+        _unitsString = State(initialValue: record.value.formatted(.number.grouping(.never)))
+    }
+    
+    private var errorTitle: LocalizedStringKey {
+        record == nil ? "Could Not Add Insulin" : "Could Not Edit Insulin"
     }
     
     private var units: Double? {
@@ -80,7 +94,7 @@ struct NewRecordInsulin: View {
                 .disabled(units == nil || isAdding)
             }
         }
-        .alert("Could Not Add Insulin", isPresented: $showsError) {
+        .alert(errorTitle, isPresented: $showsError) {
             Button("OK") {
                 errorMessage = nil
                 isAdding = false
@@ -97,7 +111,12 @@ struct NewRecordInsulin: View {
         
         do {
             isAdding = true
-            _ = try await vm.writeInsulin(value: units, type: purpose, date: date)
+            if let record {
+                try await vm.updateInsulin(record, value: units, type: purpose, date: date)
+            } else {
+                _ = try await vm.writeInsulin(value: units, type: purpose, date: date)
+            }
+            
             dismiss()
         } catch {
             errorMessage = error.localizedDescription

@@ -23,12 +23,14 @@ extension HealthKit {
             }
             
             Task { @MainActor in
-                self?.bmiRecords.insert(
+                guard let self else { return }
+                let sample = await self.savedSample(sample)
+                self.bmiRecords.insert(
                     BMI(value: value, sample: sample),
                     at: 0
                 )
-                await self?.persistCurrentRecords()
-                self?.reloadWidgets()
+                await self.persistCurrentRecords()
+                self.reloadWidgets()
             }
         }
     }

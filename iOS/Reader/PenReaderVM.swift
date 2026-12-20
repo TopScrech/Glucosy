@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(CoreNFC)
+import CoreNFC
+#endif
+
 @Observable
 final class PenReaderVM {
     var status: ReaderStatus = .idle
@@ -147,11 +151,36 @@ final class PenReaderVM {
             
             self.reading = reading
             status = .finished
+        } catch where Self.isUserCancellation(error) {
+            // Dismissing the NFC sheet is not a failure, so no error is surfaced
+            status = .idle
+            appendLog("Cancelled by user")
         } catch {
             status = .failed
             errorMessage = error.localizedDescription
             appendLog("Failed [\(String(reflecting: type(of: error)))]: \(error.localizedDescription)")
         }
+    }
+    
+    private static func isUserCancellation(_ error: any Error) -> Bool {
+        if case NovoPenError.cancelled = error {
+            return true
+        }
+        
+        if error is CancellationError {
+            return true
+        }
+        
+#if canImport(CoreNFC)
+        let nsError = error as NSError
+        
+        if nsError.domain == NFCReaderError.errorDomain,
+           nsError.code == NFCReaderError.readerSessionInvalidationErrorUserCanceled.rawValue {
+            return true
+        }
+#endif
+        
+        return false
     }
     
     private func appendLog(_ message: String) {

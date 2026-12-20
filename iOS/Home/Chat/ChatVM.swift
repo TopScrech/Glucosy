@@ -63,20 +63,38 @@ final class ChatVM {
         isLoadingImages = true
         attachmentError = nil
         defer { isLoadingImages = false }
-        do {
-            var loaded: [ChatImageAttachment] = []
-            for item in items {
+        
+        // Placeholders appear immediately and are filled in as each photo finishes loading
+        let placeholders = items.map { _ in ChatImageAttachment() }
+        attachments.append(contentsOf: placeholders)
+        
+        var hasFailures = false
+        
+        for (item, placeholder) in zip(items, placeholders) {
+            do {
                 guard let data = try await item.loadTransferable(type: Data.self),
-                      let attachment = ChatImageAttachment(data: data) else {
+                      let image = ChatImageAttachment.makeImage(from: data) else {
                     throw CocoaError(.fileReadCorruptFile)
                 }
+                
                 try Task.checkCancellation()
-                loaded.append(attachment)
+                
+                if let index = attachments.firstIndex(where: { $0.id == placeholder.id }) {
+                    attachments[index].image = image
+                }
+            } catch is CancellationError {
+                break
+            } catch {
+                hasFailures = true
+                attachments.removeAll { $0.id == placeholder.id }
             }
-            attachments.append(contentsOf: loaded)
-        } catch is CancellationError {
-        } catch {
-            attachmentError = "Could not load the selected images. Please try again"
+        }
+        
+        let placeholderIDs = Set(placeholders.map(\.id))
+        attachments.removeAll { placeholderIDs.contains($0.id) && $0.image == nil }
+        
+        if hasFailures {
+            attachmentError = "Could not load some of the selected images. Please try again"
         }
     }
 
@@ -139,8 +157,23 @@ final class ChatVM {
     }
     
     init() {
-        modelProvider = Self.preferredModelProvider()
-        session = Self.makeSession(for: modelProvider, instructions: instructions)
+        let history: ChatHistory?
+        
+        do {
+            history = try ChatHistory.load()
+        } catch {
+            Logger().error("Failed to load chat history: \(error.localizedDescription)")
+            history = nil
+        }
+        
+        if let history {
+            messages = history.messages
+            modelProvider = history.usesPrivateCloudCompute ? Self.preferredModelProvider() : .local
+            session = Self.makeSession(for: modelProvider, transcript: history.transcript)
+        } else {
+            modelProvider = Self.preferredModelProvider()
+            session = Self.makeSession(for: modelProvider, instructions: instructions)
+        }
     }
     
     func printContextSize() async {
@@ -152,6 +185,10 @@ final class ChatVM {
         } catch {
             logger.error("\(error.localizedDescription)")
             contextWindow = Double(localModel.contextSize)
+        }
+        
+        if !messages.isEmpty {
+            await updateTranscriptTokenUsage()
         }
     }
     
@@ -169,6 +206,12 @@ final class ChatVM {
         transcriptTokens = 0
         modelProvider = Self.preferredModelProvider(logger: logger)
         session = Self.makeSession(for: modelProvider, instructions: instructions)
+        
+        do {
+            try ChatHistory.delete()
+        } catch {
+            logger.error("Failed to delete chat history: \(error.localizedDescription)")
+        }
     }
     
     func sendPrompt() async {
@@ -224,14 +267,29 @@ final class ChatVM {
         }
         
         isResponding = false
+        saveHistory()
+    }
+    
+    private func saveHistory() {
+        let history = ChatHistory(
+            messages: messages,
+            transcript: session.transcript,
+            usesPrivateCloudCompute: modelProvider == .privateCloudCompute
+        )
+        
+        do {
+            try history.save()
+        } catch {
+            logger.error("Failed to save chat history: \(error.localizedDescription)")
+        }
     }
     
     private func makePrompt(text: String, images: [ChatImageAttachment]) -> Prompt {
         Prompt {
             text.isEmpty ? "Estimate the carbohydrates in the food shown in these images" : text
             if #available(anyAppleOS 27, *) {
-                for image in images {
-                    Attachment(image.image)
+                for case let image? in images.map(\.image) {
+                    Attachment(image)
                 }
             }
         }
@@ -311,6 +369,7 @@ final class ChatVM {
         
         logger.error("\(error.localizedDescription)")
         isResponding = false
+        saveHistory()
     }
     
     private var localUnavailableReason: String? {
@@ -391,6 +450,29 @@ final class ChatVM {
         
         logger?.info("Using Foundation Models")
         return .local
+    }
+    
+    private static func makeSession(for modelProvider: ModelProvider, transcript: Transcript) -> LanguageModelSession {
+        switch modelProvider {
+        case .local:
+            LanguageModelSession(
+                model: SystemLanguageModel.default,
+                transcript: transcript
+            )
+            
+        case .privateCloudCompute:
+            if #available(anyAppleOS 27, *) {
+                LanguageModelSession(
+                    model: PrivateCloudComputeLanguageModel(),
+                    transcript: transcript
+                )
+            } else {
+                LanguageModelSession(
+                    model: SystemLanguageModel.default,
+                    transcript: transcript
+                )
+            }
+        }
     }
     
     private static func makeSession(for modelProvider: ModelProvider, instructions: Instructions) -> LanguageModelSession {

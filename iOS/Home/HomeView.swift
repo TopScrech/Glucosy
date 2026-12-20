@@ -71,12 +71,14 @@ struct HomeView: View {
                 }
             }
 #if canImport(FoundationModels)
-            ToolbarItem(placement: .topBarTrailing) {
-                SFButton("siri") {
-                    sheetChat = true
+            if store.isAIAgentRegionAllowed {
+                ToolbarItem(placement: .topBarTrailing) {
+                    SFButton("siri") {
+                        sheetChat = true
+                    }
+                    .symbolRenderingMode(.multicolor)
+                    .keyboardShortcut("a")
                 }
-                .symbolRenderingMode(.multicolor)
-                .keyboardShortcut("a")
             }
 #endif
 #if !os(visionOS)
@@ -99,8 +101,13 @@ struct HomeView: View {
         .navigationDestination(for: TodayMetricDestination.self) {
             destinationView(for: $0)
         }
+        .onChange(of: store.isAIAgentRegionAllowed) { _, isAllowed in
+            if !isAllowed {
+                sheetChat = false
+            }
+        }
         .onChange(of: assistantRequest) { oldValue, newValue in
-            guard newValue > oldValue else {
+            guard newValue > oldValue, store.isAIAgentRegionAllowed else {
                 return
             }
             

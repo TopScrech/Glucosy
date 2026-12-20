@@ -26,8 +26,10 @@ struct ChatMessageBubble: View {
                             .secondary()
                     }
                     
-                    Text(message.text)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if !message.text.isEmpty {
+                        Text(message.text)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     
                     if let carbGramsToLog, showsLogCarbsButton {
                         ChatActionButton(buttonTitle(for: carbGramsToLog), systemImage: "fork.knife") {

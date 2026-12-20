@@ -6,7 +6,8 @@ struct ChatInputView: View {
     @Environment(ChatVM.self) private var vm
     @State private var selectedPhotos: [PhotosPickerItem] = []
     @State private var showsPhotoPicker = false
-    @FocusState private var isFocused: Bool
+    
+    var isFocused: FocusState<Bool>.Binding
     
     var body: some View {
         @Bindable var vm = vm
@@ -20,7 +21,7 @@ struct ChatInputView: View {
             
             TextField("Ask about food or log a record", text: $vm.prompt, axis: .vertical)
                 .lineLimit(1...6)
-                .focused($isFocused)
+                .focused(isFocused)
                 .padding(.bottom)
             
             if let error = vm.attachmentError {
@@ -37,22 +38,20 @@ struct ChatInputView: View {
                         }
 #if os(iOS)
                         AsyncButton("Take Photo", systemImage: "camera") {
-                            isFocused = false
+                            isFocused.wrappedValue = false
                             await vm.openCamera()
                         }
                         .disabled(!ChatCameraView.isAvailable)
 #endif
                     }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.circle)
+                    .tint(.primary)
                     .foregroundStyle(.primary)
+                    .bold()
                     .disabled(vm.isResponding || vm.isLoadingImages)
                     .photosPicker(isPresented: $showsPhotoPicker, selection: $selectedPhotos, maxSelectionCount: 4, matching: .images)
-                }
-                
-                if vm.isLoadingImages {
-                    ProgressView("Loading images")
-                        .caption()
                 }
                 
                 Spacer()
@@ -63,7 +62,7 @@ struct ChatInputView: View {
                 }
                 
                 AsyncButton("Send message", systemImage: "arrow.up") {
-                    isFocused = false
+                    isFocused.wrappedValue = false
                     await vm.sendPrompt()
                 }
                 .labelStyle(.iconOnly)
@@ -82,10 +81,6 @@ struct ChatInputView: View {
         }
         .padding(.horizontal)
         .padding(.bottom)
-        .task {
-            await Task.yield()
-            isFocused = true
-        }
 #if os(iOS)
         .fullScreenCover(isPresented: $vm.showsCamera) {
             ChatCameraView { data in

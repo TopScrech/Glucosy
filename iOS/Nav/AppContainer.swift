@@ -98,6 +98,22 @@ struct AppContainer: View {
         .statusBarHidden(store.debugHideStatusBar)
 #endif
         .environmentObject(store)
+        .task {
+            await store.observeStorefront()
+        }
+#if os(iOS)
+        .onChange(of: store.isAIAgentRegionAllowed, initial: true) { _, isAllowed in
+            // The assistant quick action is registered dynamically so it can be hidden where the assistant is unavailable
+            UIApplication.shared.shortcutItems = isAllowed ? [
+                UIApplicationShortcutItem(
+                    type: HomeAction.openAssistantType,
+                    localizedTitle: String(localized: "Assistant"),
+                    localizedSubtitle: nil,
+                    icon: UIApplicationShortcutIcon(systemImageName: "siri")
+                )
+            ] : []
+        }
+#endif
 #if canImport(Appearance)
         .preferredColorScheme(store.appearance.scheme)
 #endif
@@ -144,6 +160,10 @@ struct AppContainer: View {
             
             switch action {
             case .openAssistant:
+                guard store.isAIAgentRegionAllowed else {
+                    return
+                }
+                
                 assistantRequest += 1
                 
             case .startNovoPenScan:

@@ -8,7 +8,7 @@ struct ChatView: View {
     @State private var carbDraft: ChatCarbDraft?
     @State private var insulinDraft: ChatInsulinDraft?
     @State private var dietaryEnergyDraft: ChatDietaryEnergyDraft?
-    
+    @FocusState private var isInputFocused: Bool
     
     var body: some View {
         ScrollView {
@@ -40,7 +40,15 @@ struct ChatView: View {
         .toolbarTitleDisplayMode(.inline)
         .animation(.default, value: vm.messages.count)
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.immediately)
+        .onTapGesture {
+            isInputFocused = false
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task {
+            await Task.yield()
+            isInputFocused = true
+        }
         .task {
             await vm.printContextSize()
         }
@@ -65,7 +73,7 @@ struct ChatView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            ChatInputView()
+            ChatInputView(isFocused: $isInputFocused)
                 .environment(vm)
         }
         .toolbar {
